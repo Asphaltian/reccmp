@@ -2,7 +2,7 @@
 
 import re
 import string
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Iterable
 from pathlib import PureWindowsPath
 from reccmp.formats import Image
@@ -96,6 +96,13 @@ class CvdumpNode:
     static_fn_var: bool = False
     # The address of the function where the static variable is declared, if known.
     parent_function: int | None = None
+    aliases: list[str] = field(default_factory=list)
+
+    def add_public(self, name: str):
+        if self.decorated_name is not None and self.decorated_name != name:
+            self.aliases.append(self.decorated_name)
+
+        self.set_decorated(name)
 
     def set_decorated(self, name: str):
         self.decorated_name = name
@@ -227,7 +234,7 @@ class CvdumpAnalysis:
             if key not in node_dict:
                 node_dict[key] = CvdumpNode(pub.section, pub.offset, key)
 
-            node_dict[key].set_decorated(pub.name)
+            node_dict[key].add_public(pub.name)
 
         _set_static_variables_from_publics(node_dict.values())
 
