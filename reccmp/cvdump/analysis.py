@@ -1,5 +1,6 @@
 """For collating the results from parsing cvdump.exe into a more directly useful format."""
 
+import bisect
 import re
 import string
 from dataclasses import dataclass, field
@@ -97,6 +98,7 @@ class CvdumpNode:
     # The address of the function where the static variable is declared, if known.
     parent_function: int | None = None
     aliases: list[str] = field(default_factory=list)
+    module: str | None = None
 
     def add_public(self, name: str):
         if self.decorated_name is not None and self.decorated_name != name:
@@ -205,6 +207,7 @@ class CvdumpAnalysis:
         truncation, which matches the old behavior."""
         return self.parser.is_16bit_type_pool is not False
 
+    # pylint: disable=too-many-statements
     def __init__(self, parser: CvdumpParser, image: Image):
         """Read in as much information as we have from the parser.
         The more sections we have, the better our information will be."""
@@ -338,6 +341,36 @@ class CvdumpAnalysis:
             if v.section not in parser.absolute_segments
         ]
         self._estimate_size()
+        self._assign_modules()
+
+    def _assign_modules(self):
+        module_names = {m.id: m.obj for m in self.parser.modules}
+        if not module_names:
+            return
+
+        contributions: dict[int, list[tuple[int, int, int]]] = {}
+        for sizeref in self.parser.sizerefs:
+            contributions.setdefault(sizeref.section, []).append(
+                (sizeref.offset, sizeref.size, sizeref.module)
+            )
+
+        starts: dict[int, list[int]] = {}
+        for section, entries in contributions.items():
+            entries.sort()
+            starts[section] = [offset for offset, _, _ in entries]
+
+        for node in self.nodes:
+            section_entries = contributions.get(node.section)
+            if not section_entries:
+                continue
+
+            i = bisect.bisect_right(starts[node.section], node.offset) - 1
+            if i < 0:
+                continue
+
+            offset, size, module = section_entries[i]
+            if node.offset < offset + size:
+                node.module = module_names.get(module)
 
     @property
     def types(self) -> TypesDb:
