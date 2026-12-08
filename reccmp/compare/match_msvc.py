@@ -318,17 +318,30 @@ def match_static_variables(
 
     The parent functions must have been matched by a previous step."""
     static_vars: dict[tuple[int, str], list[int]] = {}
+    scoped_vars: dict[tuple[str, str | None], list[int]] = {}
+    used: set[int] = set()
 
     for recomp_ent in db.unmatched(ImageId.RECOMP):
         if not recomp_ent.get("static_var"):
             continue
+
+        assert recomp_ent.recomp_addr is not None
+        scoped_name = recomp_ent.get("scoped_name")
+        if scoped_name is not None:
+            scoped_vars.setdefault((scoped_name, None), []).append(
+                recomp_ent.recomp_addr
+            )
+            module = recomp_ent.get("module")
+            if module is not None:
+                scoped_vars.setdefault((scoped_name, module_stem(module)), []).append(
+                    recomp_ent.recomp_addr
+                )
 
         name = recomp_ent.get("name")
         parent_addr = recomp_ent.get("parent_function")
         if not name or parent_addr is None:
             continue
 
-        assert recomp_ent.recomp_addr is not None
         static_vars.setdefault((parent_addr, name), []).append(recomp_ent.recomp_addr)
 
     with db.batch() as batch:
@@ -337,6 +350,14 @@ def match_static_variables(
             assert variable_addr is not None
 
             if not variable_ent.get("static_var"):
+                scoped_name = variable_ent.get("symbol") or variable_ent.get("name")
+                module = variable_ent.get("module")
+                key = (scoped_name or "", module_stem(module) if module else None)
+                for recomp_addr in scoped_vars.get(key, []):
+                    if recomp_addr not in used:
+                        used.add(recomp_addr)
+                        batch.match(variable_addr, recomp_addr)
+                        break
                 continue
 
             variable_name = variable_ent.get("name")

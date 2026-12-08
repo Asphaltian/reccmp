@@ -79,6 +79,10 @@ class EntityKeyValueStore(TypedDict):
     parent_function: NotRequired[int]
     """The orig address of the function that owns this static variable."""
 
+    scoped_name: NotRequired[str]
+    """For a recomp static variable, "<variable>___<function>" from the procedure
+    that lists it. Lets a csv row named that way pair with the static."""
+
     module: NotRequired[str]
     """For a DATA entity, the object file that contributed it.
     Lets a file static pair only within the object that defines it."""

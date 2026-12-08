@@ -557,6 +557,7 @@ def test_gproc_with_static_var(binfile: PEImage):
 
     assert entity.get("static_var") is True
     assert entity.get("parent_function") == 0x1009DA20
+    assert entity.get("scoped_name") == "g_dwStyle___EnableResizing"
 
 
 def test_float_symbols_with_size(binfile: PEImage):

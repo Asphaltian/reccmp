@@ -111,6 +111,9 @@ def load_cvdump(cvdump_analysis: CvdumpAnalysis, db: EntityDb, recomp_bin: PEIma
                         ImageId.RECOMP, sym.addr, parent_function=sym.parent_function
                     )
 
+                if sym.scoped_name is not None:
+                    batch.set(ImageId.RECOMP, sym.addr, scoped_name=sym.scoped_name)
+
             if sym.aliases:
                 batch.set(ImageId.RECOMP, sym.addr, aliases=sym.aliases)
 

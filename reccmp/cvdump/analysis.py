@@ -97,6 +97,8 @@ class CvdumpNode:
     static_fn_var: bool = False
     # The address of the function where the static variable is declared, if known.
     parent_function: int | None = None
+    # "<variable>___<function>" from the procedure that lists the static variable.
+    scoped_name: str | None = None
     aliases: list[str] = field(default_factory=list)
     module: str | None = None
 
@@ -327,6 +329,7 @@ class CvdumpAnalysis:
                     node_dict[key].friendly_name = v.name
                     node_dict[key].static_fn_var = True
                     node_dict[key].parent_function = func_key
+                    node_dict[key].scoped_name = f"{v.name}___{sym.name}"
                     try:
                         v_info = parser.types.get(v.type)
                         node_dict[key].confirmed_size = v_info.size
